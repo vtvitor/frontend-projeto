@@ -6,7 +6,7 @@
   <title>BUSPASS - Ônibus São Carlos - SP</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css?v=uniform-pins1" />
-  <link rel="stylesheet" href="dashboard.css?v=1" />
+  <link rel="stylesheet" href="dashboard.css?v=2" />
 </head>
 <body>
   <header>
@@ -106,13 +106,6 @@
           <h3><svg class="bp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12m-9 6h6"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/></svg> Linhas de ônibus</h3>
           <p class="filter-help">Selecione uma linha para ver seus pontos e trajeto no mapa.</p>
           <div id="lineFilters"></div>
-        </section>
-        <section class="dashboard-card stats-card">
-          <div class="map-metrics">
-            <div class="metric"><svg class="bp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><div><strong id="bpStopCount">—</strong><span>Paradas adicionais</span></div></div>
-            <div class="metric"><svg class="bp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 18h4a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4"/></svg><div><strong id="bpLinkedCount">—</strong><span>Com rotas próximas</span></div></div>
-          </div>
-          <p id="osmStopStatus" class="osm-stop-status" aria-live="polite">Os pontos adicionais aparecem ao carregar o mapa.</p>
         </section>
       </div>
 
@@ -276,7 +269,7 @@
   <script src="api.js"></script>
   <script src="script.js?v=dashboard1"></script>
   <script src="enhancements.js?v=routes2"></script>
-  <script src="dashboard.js?v=1"></script>
+  <script src="dashboard.js?v=2"></script>
 </body>
 </html>
 
