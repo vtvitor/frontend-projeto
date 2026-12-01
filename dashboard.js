@@ -10,10 +10,10 @@
     const terminal = point.type === "terminal";
     return L.divIcon({
       className: "bp-map-marker",
-      html: terminal ? '<div class="bp-terminal-marker">' + bus + '</div>' : '<div class="bp-stop-marker"></div>',
-      iconSize: terminal ? [32,32] : [14,14],
-      iconAnchor: terminal ? [16,16] : [7,7],
-      popupAnchor: terminal ? [0,-15] : [0,-7]
+      html: terminal ? '<div class="bp-terminal-marker">' + bus + '</div>' : '<div class="bp-stop-marker">' + bus + '</div>',
+      iconSize: terminal ? [32,32] : [24,24],
+      iconAnchor: terminal ? [16,16] : [12,12],
+      popupAnchor: terminal ? [0,-15] : [0,-12]
     });
   };
 
@@ -22,7 +22,7 @@
     const legend = L.control({position:"bottomright"});
     legend.onAdd = () => {
       const el = L.DomUtil.create("div","bp-map-legend");
-      el.innerHTML='<strong>Legenda do mapa</strong><div><span class="bp-legend-terminal">T</span> Terminal</div><div><span class="bp-legend-dot"></span> Ponto de ônibus</div>';
+      el.innerHTML='<strong>Legenda do mapa</strong><div><span class="bp-legend-terminal">T</span> Terminal</div><div><span class="bp-legend-dot">' + bus + '</span> Ponto de ônibus</div>';
       L.DomEvent.disableClickPropagation(el);
       return el;
     };
