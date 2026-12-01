@@ -2651,7 +2651,7 @@
       feedbackElement.textContent = ` Recarga de R$ ${amount.toFixed(2)} feita! saldo: R$ ${newBalance}`;
       feedbackElement.className = "recharge-feedback success";
 
-      this.updateCardBalanceUI(container, cardId, newBalance);
+      this.updateCardBalanceUI(container, cardId, newBalance, result.recargas);
 
       setTimeout(() => {
         if (feedbackElement.textContent.startsWith("✅")) {
@@ -2661,7 +2661,7 @@
       }, 5000);
     },
 
-    updateCardBalanceUI(container, cardId, balance) {
+    updateCardBalanceUI(container, cardId, balance, recargas) {
       const cardElement = container.querySelector(
         `.card-item[data-card-id="${cardId}"]`
       );
@@ -2669,6 +2669,10 @@
         const balanceEl = cardElement.querySelector("[data-balance]");
         if (balanceEl) {
           balanceEl.textContent = `R$ ${balance}`;
+        }
+        const countEl = cardElement.querySelector("[data-recharge-count]");
+        if (countEl && !cardElement.classList.contains("is-blocked") && Number.isInteger(recargas) && recargas >= 0) {
+          countEl.textContent = `${recargas} recarga(s)`;
         }
       }
     },
@@ -3398,7 +3402,7 @@
             if (container) {
               cards.forEach(card => {
                 const saldoReais = (card.saldoCentavos / 100).toFixed(2);
-                CardManager.updateCardBalanceUI(container, card.id, saldoReais);
+                CardManager.updateCardBalanceUI(container, card.id, saldoReais, card.recargas);
               });
             }
           }
