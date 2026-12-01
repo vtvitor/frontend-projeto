@@ -278,7 +278,7 @@
       </button>`;
     };
     container.innerHTML = `
-      <p class="route-disclaimer">Simulação baseada no projeto. Linhas nas paradas OSM foram relacionadas por proximidade; itinerários e horários não são oficiais. Confirme antes de viajar na <a href="https://soutransportes.com.br/sao-carlos/linhas-e-horarios/" target="_blank" rel="noopener noreferrer">SOU São Carlos</a>.</p>
+
       ${direct.length ? "<h3 class='route-group-title'>🚌 Diretas</h3>" : ""}
       ${direct.map((r, i) => card(r, i)).join("")}
       ${transfers.length ? "<h3 class='route-group-title'>🔁 Com integração</h3>" : ""}
