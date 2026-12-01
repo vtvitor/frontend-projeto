@@ -134,7 +134,7 @@
           <input type="text" id="cardNumber" required maxlength="20" pattern="[A-Za-z0-9]+" inputmode="text" placeholder="Ex: A1B2C3D4" />
         </label>
         <label>Valor carregado (R$)
-          <input type="number" id="cardBalance" required min="0" step="0.50" value="0" />
+          <input type="number" id="cardBalance" required min="0" max="0" step="0.01" value="0" readonly />
         </label>
         <button type="submit" class="btn btn-primary">Cadastrar cartão</button>
         <p class="form-error" id="cardError"></p>
@@ -247,8 +247,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="data.js?v=uniform-pins1"></script>
-  <script src="api.js"></script>
-  <script src="script.js?v=clean-details2"></script>
+  <script src="api.js?v=server-ids1"></script>
+  <script src="script.js?v=server-ids1"></script>
   <script src="enhancements.js?v=routes2"></script>
 </body>
 </html>
