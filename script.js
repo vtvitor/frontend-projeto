@@ -1103,7 +1103,9 @@
 
     if (!panel) return;
 
-    panel.innerHTML = `
+    const welcome = $("#bpWelcomeTemplate");
+    if (welcome) panel.replaceChildren(welcome.content.cloneNode(true));
+    else panel.innerHTML = `
       <h2>Bem-vindo!</h2>
 
       <p>
