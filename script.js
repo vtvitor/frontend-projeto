@@ -1971,213 +1971,37 @@
     },
 
     async listar() {
-
-      const session =
-        Auth.getSession();
-
-      if (!session) {
-        return [];
-      }
-
-
-      try {
-
-        const response =
-          await API.listarCartoes(
-            session.id
-          );
-
-
-        if (
-          response &&
-          !response.offline
-        ) {
-          return response.map(card => ({
-            ...card,
-            bloqueado: this.isBlocked(card)
-          }));
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Falha ao listar cartões:",
-          error
-        );
-      }
-
-
-      return this
-        .loadLocal()
-        .filter(
-          card =>
-            card.usuarioId == session.id
-        )
-        .map(card => ({
-          ...card,
-          bloqueado: this.isBlocked(card)
-        }));
+      const session = Auth.getSession();
+      if (!session) return [];
+      const cards = await API.listarCartoes(session.id);
+      if (!Array.isArray(cards)) throw new Error("Resposta inválida ao listar cartões.");
+      return cards.map(card => ({...card, bloqueado: card.bloqueado === true}));
     },
 
     async criar(data) {
-
-      const session =
-        Auth.getSession();
-
-
-      if (!session) {
-        return null;
-      }
-
-
+      const session = Auth.getSession();
+      if (!session) throw new Error("Entre novamente para cadastrar um cartão.");
       const payload = {
-
-        usuarioId:
-          session.id,
-
-        nome:
-          data.name.trim(),
-
-        cpf:
-          this.onlyDigits(data.cpf),
-
-        numero:
-          data.number.trim().toUpperCase(),
-
-        saldoCentavos:
-          this.toCentavos(data.balance)
+        usuarioId: Number(session.id),
+        nome: data.name.trim(),
+        cpf: this.onlyDigits(data.cpf),
+        numero: data.number.trim().toUpperCase(),
+        saldoCentavos: 0
       };
-
-
-      try {
-
-        const response =
-          await API.criarCartao(
-            payload
-          );
-
-
-        if (
-          response &&
-          !response.offline
-        ) {
-          return response;
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Falha ao criar cartão:",
-          error
-        );
-      }
-
-
-      const cards =
-        this.loadLocal();
-
-
-      const novo = {
-
-        id:
-          "c" + Date.now(),
-
-        ...payload,
-
-        recargas: 0,
-        bloqueado: false
-      };
-
-
-      cards.push(novo);
-
-      this.saveLocal(cards);
-
-
-      return novo;
+      const response = await API.criarCartao(payload);
+      if (!API.validId(response?.id)) throw new Error("O servidor não confirmou o cadastro do cartão.");
+      return response;
     },
 
-    async recarregar(
-      id,
-      valorReais
-    ) {
-      if (this.isBlocked({ id })) {
-        return {
-          ok: false,
-          msg: "Este cartão está bloqueado e não pode mais ser recarregado."
-        };
-      }
-
-      const valorCentavos =
-        this.toCentavos(
-          valorReais
-        );
-
-
-      if (
-        valorCentavos <= 0
-      ) {
-        return {
-          ok: false,
-          msg: "Informe um valor válido."
-        };
-      }
-
-
+    async recarregar(id, valorReais) {
+      const valorCentavos = this.toCentavos(valorReais);
+      if (!Number.isSafeInteger(valorCentavos) || valorCentavos <= 0 || valorCentavos > 100000)
+        return {ok:false,msg:"Informe um valor entre R$ 0,01 e R$ 1.000,00."};
       try {
-
-        const response =
-          await API.recarregarCartao(
-            id,
-            valorCentavos
-          );
-
-
-        if (
-          response &&
-          !response.offline
-        ) {
-
-          return {
-
-            ok: true,
-
-            novoSaldo:
-              response.novoSaldoCentavos,
-
-            recargas:
-              response.recargas
-          };
-        }
-
-      } catch (error) {
-        console.warn("Falha na recarga:", error);
-      }
-
-      const cards =
-        this.loadLocal();
-      const card =
-        cards.find(item => item.id == id );
-      if (!card) {
-        return {
-          ok: false,
-          msg: "Cartão não encontrado."
-        };
-      }
-      card.saldoCentavos =
-        Number(card.saldoCentavos || 0) +
-        valorCentavos;
-
-      card.recargas =
-        Number(card.recargas || 0) + 1;
-
-      this.saveLocal(cards);
-
-      return {
-        ok: true,
-        novoSaldo: card.saldoCentavos,
-        recargas: card.recargas
-      };
+        const response = await API.recarregarCartao(id, valorCentavos);
+        if (!Number.isSafeInteger(response?.novoSaldoCentavos)) throw new Error("O servidor não confirmou a recarga.");
+        return {ok:true,novoSaldo:response.novoSaldoCentavos,recargas:response.recargas};
+      } catch (error) { return {ok:false,msg:error.message}; }
     },
 
     async bloquear(id) {
@@ -2275,40 +2099,21 @@
 
 
     async deletar(id) {
-
-      try {
-        const response =
-          await API.deletarCartao(id);
-        if (
-          response &&
-          !response.offline
-        ) {
-          return true;
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Falha ao deletar cartão:",
-          error
-        );
-      }
-      const cards =
-        this
-          .loadLocal()
-          .filter(
-            card => card.id != id
-          );
-
-      this.saveLocal(cards);
-
-      return true;
+      try { await API.deletarCartao(id); return true; }
+      catch (error) { alert(error.message); return false; }
     },
 
     async render(container) {
 
-      const cards =
-        await this.listar();
+      let cards;
+      try { cards = await this.listar(); }
+      catch (error) {
+        const message = document.createElement("p");
+        message.className = "form-error";
+        message.textContent = error.message;
+        container.replaceChildren(message);
+        return;
+      }
 
       if (!cards.length) {
 
@@ -2511,11 +2316,7 @@
 
           } else if (removeBtn) {
 
-            await self.deletar(
-              removeBtn.dataset.removeId
-            );
-
-            self.render(container);
+            if (await self.deletar(removeBtn.dataset.removeId)) await self.render(container);
 
           } else if (rechargeBtn) {
 
@@ -2765,11 +2566,8 @@
           return;
         }
 
-        if (Number(card.balance) <= 0) {
-
-          errorEl.textContent =
-            "Saldo deve ser maior que zero.";
-
+        if (Number(card.balance) !== 0) {
+          errorEl.textContent = "O saldo inicial deve ser zero. Use a recarga após cadastrar.";
           return;
         }
 
@@ -2779,13 +2577,16 @@
         btn.disabled = true;
         btn.textContent = "Cadastrando...";
 
-        await CardManager.criar(card);
-
-        btn.disabled = false;
-        btn.textContent = "Cadastrar cartão";
-
-        form.reset();
-        CardManager.render(listEl);
+        try {
+          await CardManager.criar(card);
+          form.reset();
+          await CardManager.render(listEl);
+        } catch (error) {
+          errorEl.textContent = error.message || "Não foi possível cadastrar o cartão.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Cadastrar cartão";
+        }
       }
     );
 
@@ -2848,217 +2649,31 @@
     },
 
     async register(data) {
-
-      const error =
-        this.validate(data);
-
-      if (error) {
-
-        return {
-          ok: false,
-          msg: error
-        };
-      }
-
-      const payload = {
-
-        nome:
-          data.nome.trim(),
-
-        email:
-          data.email
-            .trim()
-            .toLowerCase(),
-
-        cpf:
-          this.onlyDigits(data.cpf),
-
-        senha:
-          data.senha
-      };
-
+      const error = this.validate(data);
+      if (error) return {ok:false,msg:error};
       try {
-
-        const response =
-          await API.register(payload);
-
-        if (
-          response &&
-          !response.offline
-        ) {
-
-          const session = {
-
-            id: response.id,
-            nome: response.nome,
-            email: response.email,
-            cpf: response.cpf
-          };
-
-          this.saveSession(session);
-
-          return {
-            ok: true,
-            session
-          };
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Falha no registro:",
-          error
-        );
-      }
-
-      const users =
-        this.loadUsers();
-
-      if (
-        users.some(
-          user =>
-            user.email === payload.email
-        )
-      ) {
-
-        return {
-          ok: false,
-          msg: "E-mail já cadastrado."
-        };
-      }
-
-      if (
-        users.some(
-          user =>
-            user.cpf === payload.cpf
-        )
-      ) {
-
-        return {
-          ok: false,
-          msg: "CPF já cadastrado."
-        };
-      }
-
-      const novo = {
-
-        id:
-          "u" + Date.now(),
-
-        ...payload
-      };
-
-      users.push(novo);
-
-      localStorage.setItem(
-        "buspass.users.v1",
-        JSON.stringify(users)
-      );
-
-      this.saveSession(novo);
-
-      return {
-        ok: true,
-        session: novo
-      };
+        const response = await API.register({
+          nome:data.nome.trim(), email:data.email.trim().toLowerCase(),
+          cpf:this.onlyDigits(data.cpf), senha:data.senha
+        });
+        return this.acceptSession(response);
+      } catch (error) { return {ok:false,msg:error.message}; }
     },
 
     async login(email, password) {
-
-      if (!email || !password) {
-
-        return {
-          ok: false,
-          msg: "Informe e-mail e senha."
-        };
-      }
-
-      const payload = {
-
-        email:
-          email
-            .trim()
-            .toLowerCase(),
-
-        senha: password
-      };
-
+      if (!email || !password) return {ok:false,msg:"Informe e-mail e senha."};
       try {
-
-        const response =
-          await API.login(payload);
-
-        if (
-          response &&
-          !response.offline
-        ) {
-
-          const session = {
-
-            id: response.id,
-            nome: response.nome,
-            email: response.email,
-            cpf: response.cpf
-          };
-
-          this.saveSession(session);
-
-          return {
-            ok: true,
-            session
-          };
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Falha no login:",
-          error
-        );
-      }
-
-      const users =
-        this.loadUsers();
-
-      const user =
-        users.find(
-          u =>
-            u.email === payload.email
-        );
-
-      if (
-        !user ||
-        user.senha !== payload.senha
-      ) {
-
-        return {
-          ok: false,
-          msg: "E-mail ou senha inválidos."
-        };
-      }
-
-      this.saveSession(user);
-
-      return {
-        ok: true,
-        session: user
-      };
+        const response = await API.login({email:email.trim().toLowerCase(),senha:password});
+        return this.acceptSession(response);
+      } catch (error) { return {ok:false,msg:error.message}; }
     },
 
-    loadUsers() {
-
-      try {
-
-        return JSON.parse(
-          localStorage.getItem(
-            "buspass.users.v1"
-          ) || "[]"
-        );
-
-      } catch {
-
-        return [];
-      }
+    acceptSession(response) {
+      if (!API.validId(response?.id) || !response.nome || !response.email)
+        return {ok:false,msg:"O servidor não confirmou a conta."};
+      const session = {id:Number(response.id),nome:response.nome,email:response.email,cpf:response.cpf};
+      this.saveSession(session);
+      return {ok:true,session};
     },
 
     saveSession(session) {
@@ -3070,23 +2685,16 @@
     },
 
     getSession() {
-
       try {
-
-        return JSON.parse(
-          localStorage.getItem(
-            this.SESSION_KEY
-          ) || "null"
-        );
-
-      } catch {
-
-        return null;
-      }
+        const session = JSON.parse(localStorage.getItem(this.SESSION_KEY) || "null");
+        if (API.validId(session?.id) && session.nome && session.email) return session;
+      } catch {}
+      localStorage.removeItem(this.SESSION_KEY);
+      return null;
     },
 
     logout() {
-
+      PollingManager.stop();
       localStorage.removeItem(
         this.SESSION_KEY
       );
@@ -3384,35 +2992,28 @@
 
   const PollingManager = {
     intervalId: null,
-
+    busy: false,
     start(usuarioId) {
-      if (!usuarioId) return;
-      if (this.intervalId) return;
-
-      console.log("Iniciando polling de saldo para usuário:", usuarioId);
+      if (!API.validId(usuarioId) || this.intervalId) return;
       this.intervalId = setInterval(async () => {
+        if (this.busy || document.hidden) return;
+        if (String(Auth.getSession()?.id) !== String(usuarioId)) { this.stop(); return; }
+        this.busy = true;
         try {
           const cards = await API.listarCartoes(usuarioId);
-          if (cards && !cards.offline) {
-            const container = $("#cardList");
-            if (container) {
-              cards.forEach(card => {
-                const saldoReais = (card.saldoCentavos / 100).toFixed(2);
-                CardManager.updateCardBalanceUI(container, card.id, saldoReais);
-              });
-            }
-          }
-        } catch (e) {
-          console.warn("Erro no polling de saldo:", e);
-        }
-      }, 5000); // Verifica a cada 5 segundos
+          const container = $("#cardList");
+          if (container && Array.isArray(cards)) cards.forEach(card => {
+            CardManager.updateCardBalanceUI(container, card.id, (card.saldoCentavos / 100).toFixed(2));
+          });
+        } catch (error) {
+          if ([400,401,403,404].includes(error.status)) this.stop();
+          console.warn("Falha na atualização de saldo:", error.message);
+        } finally { this.busy = false; }
+      }, 5000);
     },
-
     stop() {
-      if (this.intervalId) {
-        clearInterval(this.intervalId);
-        this.intervalId = null;
-      }
+      if (this.intervalId) clearInterval(this.intervalId);
+      this.intervalId = null;
     }
   };
 
@@ -3449,6 +3050,8 @@
   document.addEventListener(
     "DOMContentLoaded",
     () => {
+      // Remove apenas o cadastro local legado que armazenava senhas.
+      localStorage.removeItem("buspass.users.v1");
       initAuth();
     }
   );

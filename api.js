@@ -1,97 +1,58 @@
 const API = (() => {
-  const BASE = "https://backend-projeto-tkvz.onrender.com/api";
-
+  const BASE = window.BUSPASS_API_URL || "https://backend-projeto-tkvz.onrender.com/api";
+  const pendingLists = new Map();
+  function validId(id) {
+    return /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id));
+  }
+  function requireId(id) {
+    if (!validId(id)) throw new Error("ID inválido. Entre novamente com uma conta cadastrada no servidor.");
+    return encodeURIComponent(String(id));
+  }
   async function chamar(path, opcoes = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), path.startsWith("/auth/") ? 60000 : 30000);
     try {
       const res = await fetch(BASE + path, {
-        ...opcoes,
-        headers: {
-          "Content-Type": "application/json",
-          ...(opcoes.headers || {})
-        }
+        ...opcoes, signal: controller.signal,
+        headers: {"Content-Type": "application/json", ...(opcoes.headers || {})}
       });
+      const raw = await res.text();
+      let body = null;
+      try { body = raw ? JSON.parse(raw) : null; } catch {}
       if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(txt || "Erro " + res.status);
+        const error = new Error(body?.message || body?.detail || (res.status >= 500
+          ? "Erro no servidor. Tente novamente em instantes."
+          : "Requisição recusada (HTTP " + res.status + ")."));
+        error.status = res.status;
+        throw error;
       }
-      if (res.status === 204) return null;
-      return await res.json();
+      return body;
     } catch (e) {
-      console.warn("Backend offline:", e.message);
-      return { offline: true };
-    }
+      if (e.status) throw e;
+      throw new Error(e.name === "AbortError"
+        ? "O servidor demorou a responder. Confira se a operação foi concluída antes de tentar novamente."
+        : "Não foi possível conectar ao servidor. Confira sua conexão.");
+    } finally { clearTimeout(timer); }
   }
-
   return {
-    async register(dados) {
-      return await chamar("/auth/register", {
-        method: "POST",
-        body: JSON.stringify(dados)
-      });
+    validId,
+    register: dados => chamar("/auth/register", {method:"POST",body:JSON.stringify(dados)}),
+    login: dados => chamar("/auth/login", {method:"POST",body:JSON.stringify(dados)}),
+    async listarCartoes(id) {
+      const key = requireId(id);
+      if (pendingLists.has(key)) return pendingLists.get(key);
+      const request = chamar("/cartoes?usuarioId=" + key);
+      pendingLists.set(key, request);
+      try { return await request; } finally { pendingLists.delete(key); }
     },
-
-    async login(dados) {
-      return await chamar("/auth/login", {
-        method: "POST",
-        body: JSON.stringify(dados)
-      });
-    },
-
-    async listarCartoes(usuarioId) {
-      return await chamar("/cartoes?usuarioId=" + usuarioId);
-    },
-
-    async criarCartao(dados) {
-      return await chamar("/cartoes", {
-        method: "POST",
-        body: JSON.stringify(dados)
-      });
-    },
-
-    async recarregarCartao(id, valorCentavos) {
-      return await chamar("/cartoes/" + id + "/recarga", {
-        method: "POST",
-        body: JSON.stringify({ valorCentavos })
-      });
-    },
-
-    async deletarCartao(id) {
-      return await chamar("/cartoes/" + id, { method: "DELETE" });
-    },
-
+    criarCartao: dados => { requireId(dados.usuarioId); return chamar("/cartoes", {method:"POST",body:JSON.stringify(dados)}); },
+    recarregarCartao: (id, valorCentavos) => chamar("/cartoes/" + requireId(id) + "/recarga", {method:"POST",body:JSON.stringify({valorCentavos})}),
+    deletarCartao: id => chamar("/cartoes/" + requireId(id), {method:"DELETE"}),
     async bloquearCartao(id, usuarioId, senha) {
-      try {
-        const res = await fetch(BASE + "/cartoes/" + encodeURIComponent(id) + "/bloquear", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ usuarioId, senha })
-        });
-
-        if (res.ok) return await res.json();
-
-        if (res.status === 401) {
-          return { sucesso: false, mensagem: "Senha incorreta. O cartão não foi bloqueado." };
-        }
-        if (res.status === 403) {
-          return { sucesso: false, mensagem: "Este cartão não pertence à sua conta." };
-        }
-        if (res.status === 404) {
-          return { sucesso: false, mensagem: "Cartão não encontrado no banco de dados." };
-        }
-
-        return { sucesso: false, mensagem: "Não foi possível bloquear o cartão. Tente novamente." };
-      } catch (error) {
-        console.warn("Falha de conexão ao bloquear cartão:", error.message);
-        return { sucesso: false, mensagem: "Sem conexão com o servidor. Cartão não bloqueado." };
-      }
+      try { requireId(usuarioId); return await chamar("/cartoes/" + requireId(id) + "/bloquear", {method:"POST",body:JSON.stringify({usuarioId,senha})}); }
+      catch (error) { return {sucesso:false,mensagem:error.message}; }
     },
-
-    async listarLinhas() {
-      return await chamar("/linhas");
-    },
-
-    async listarPontos() {
-      return await chamar("/pontos");
-    }
+    listarLinhas: () => chamar("/linhas"),
+    listarPontos: () => chamar("/pontos")
   };
 })();
